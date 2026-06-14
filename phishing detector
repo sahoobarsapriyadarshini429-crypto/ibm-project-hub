@@ -1,0 +1,736 @@
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import com.sun.net.httpserver.HttpServer;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.URL;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.io.InputStreamReader;
+import java.net.URL;
+import java.io.BufferedReader;
+
+public class Main {
+
+    public static void main(String[] args) throws Exception {
+
+        HttpServer server =
+                HttpServer.create(
+                        new InetSocketAddress(8080),
+                        0);
+
+        server.createContext("/",
+                new FrontendHandler());
+
+        server.createContext("/api/analyze",
+                new AnalyzeHandler());
+
+        server.setExecutor(null);
+
+        System.out.println(
+                "CyberGuard Pro Running...");
+        System.out.println(
+                "http://localhost:8080");
+
+        server.start();
+    }
+
+    static class FrontendHandler
+            implements HttpHandler {
+
+        @Override
+        public void handle(
+                HttpExchange exchange)
+                throws IOException {
+
+            String html = """
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport"
+content="width=device-width,
+initial-scale=1.0">
+
+<title>CyberGuard Pro</title>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Segoe UI;
+}
+
+body{
+
+background:#0f172a;
+
+color:white;
+
+display:flex;
+
+justify-content:center;
+
+align-items:center;
+
+height:100vh;
+
+padding:20px;
+}
+
+.container{
+
+width:900px;
+
+background:#1e293b;
+
+padding:30px;
+
+border-radius:20px;
+
+box-shadow:
+0 0 30px rgba(0,0,0,.4);
+
+}
+
+.logo{
+
+text-align:center;
+
+font-size:40px;
+
+margin-bottom:10px;
+
+}
+
+.subtitle{
+
+text-align:center;
+
+color:#94a3b8;
+
+margin-bottom:30px;
+
+}
+
+.input-group{
+
+display:flex;
+
+gap:10px;
+
+margin-bottom:20px;
+
+}
+
+input{
+
+flex:1;
+
+padding:15px;
+
+border:none;
+
+border-radius:10px;
+
+background:#0f172a;
+
+color:white;
+
+font-size:16px;
+
+}
+
+button{
+
+padding:15px 25px;
+
+background:#0284c7;
+
+color:white;
+
+border:none;
+
+border-radius:10px;
+
+cursor:pointer;
+
+font-weight:bold;
+
+}
+
+button:hover{
+
+background:#0369a1;
+
+}
+
+#result{
+
+display:none;
+
+margin-top:20px;
+
+padding:20px;
+
+border-radius:15px;
+
+background:#334155;
+
+}
+
+.card{
+
+margin-top:10px;
+
+padding:12px;
+
+background:#475569;
+
+border-radius:10px;
+
+}
+
+.safe{
+border-left:6px solid #22c55e;
+}
+
+.warning{
+border-left:6px solid #eab308;
+}
+
+.danger{
+border-left:6px solid #ef4444;
+}
+
+.score{
+
+font-size:26px;
+
+font-weight:bold;
+
+margin-top:10px;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="logo">
+🛡 CyberGuard Pro
+</div>
+
+<div class="subtitle">
+Advanced Phishing Website Detector
+</div>
+
+<div class="input-group">
+
+<input
+type="text"
+id="urlInput"
+placeholder=
+"https://example.com">
+
+<button onclick="scan()">
+Analyze
+</button>
+
+</div>
+
+<div id="result">
+
+<div id="status"></div>
+
+<div id="score"></div>
+
+<div class="card">
+<b>Title:</b>
+<span id="title"></span>
+</div>
+
+<div class="card">
+<b>Host:</b>
+<span id="host"></span>
+</div>
+
+<div class="card">
+<b>IP Address:</b>
+<span id="ip"></span>
+</div>
+
+<div class="card">
+<b>Protocol:</b>
+<span id="protocol"></span>
+</div>
+
+<div class="card">
+<b>Reason:</b>
+<span id="reason"></span>
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+function scan(){
+
+let url=
+document
+.getElementById(
+"urlInput")
+.value;
+
+if(url===""){
+
+alert(
+"Please enter URL");
+
+return;
+}
+
+fetch(
+"/api/analyze?url="
++
+encodeURIComponent(url)
+)
+
+.then(r=>r.json())
+
+.then(data=>{
+
+let box=
+document
+.getElementById(
+"result");
+
+box.style.display=
+"block";
+
+document
+.getElementById(
+"title")
+.innerText=
+data.title;
+
+document
+.getElementById(
+"host")
+.innerText=
+data.host;
+
+document
+.getElementById(
+"ip")
+.innerText=
+data.ip;
+
+document
+.getElementById(
+"protocol")
+.innerText=
+data.protocol;
+
+document
+.getElementById(
+"reason")
+.innerText=
+data.reason;
+
+document
+.getElementById(
+"score")
+.innerHTML=
+"<div class='score'>Risk Score: "
++
+data.score
++
+"/100</div>";
+
+let status=
+document
+.getElementById(
+"status");
+
+status.innerHTML=
+"<h2>"
++
+data.status
++
+"</h2>";
+
+box.className="";
+
+if(data.status==="SAFE"){
+
+box.classList.add(
+"safe");
+
+}
+else if(
+data.status===
+"SUSPICIOUS"){
+
+box.classList.add(
+"warning");
+
+}
+else{
+
+box.classList.add(
+"danger");
+
+}
+
+});
+
+}
+
+</script>
+
+</body>
+
+</html>
+""";
+
+            exchange.getResponseHeaders()
+                    .set("Content-Type",
+                            "text/html; charset=UTF-8");
+
+            byte[] bytes =
+                    html.getBytes(
+                            StandardCharsets.UTF_8);
+
+            exchange.sendResponseHeaders(
+                    200,
+                    bytes.length);
+
+            OutputStream os =
+                    exchange.getResponseBody();
+
+            os.write(bytes);
+
+            os.close();
+        }
+    }
+    static class AnalyzeHandler
+        implements HttpHandler {
+
+    @Override
+    public void handle(
+            HttpExchange exchange)
+            throws IOException {
+
+        String query =
+                exchange.getRequestURI()
+                        .getQuery();
+
+        String urlToCheck = "";
+
+        if(query != null &&
+                query.startsWith(
+                        "url=")) {
+
+            urlToCheck =
+                    URLDecoder.decode(
+                            query.substring(4),
+                            StandardCharsets.UTF_8);
+        }
+
+        String title = "Unknown";
+        String host = "";
+        String ip = "";
+        String protocol = "";
+        String reason =
+                "No major threats found.";
+
+        int score = 0;
+
+        try {
+
+            URL url =
+                    new URL(urlToCheck);
+
+            protocol =
+                    url.getProtocol();
+
+            host =
+                    url.getHost();
+
+            ip =
+                    InetAddress
+                            .getByName(host)
+                            .getHostAddress();
+
+            title =
+                    getTitle(
+                            urlToCheck);
+
+            score +=
+                    checkHttp(
+                            protocol);
+
+            score +=
+                    checkLength(
+                            urlToCheck);
+
+            score +=
+                    checkKeywords(
+                            urlToCheck);
+
+            score +=
+                    checkIpInsideUrl(
+                            urlToCheck);
+
+            score +=
+                    checkSpecialChars(
+                            urlToCheck);
+
+            if(score >= 70){
+
+                reason =
+                "Multiple phishing indicators detected.";
+
+            }
+            else if(score >= 30){
+
+                reason =
+                "Potential phishing indicators found.";
+
+            }
+
+        }
+        catch(Exception e){
+
+            reason =
+            "Invalid URL or unable to analyze.";
+
+            score = 100;
+        }
+
+        String status;
+
+        if(score < 30){
+
+            status = "SAFE";
+
+        }
+        else if(score < 70){
+
+            status = "SUSPICIOUS";
+
+        }
+        else{
+
+            status = "HIGH RISK";
+        }
+
+        String json =
+                "{"
+                        + "\"title\":\""
+                        + escape(title)
+                        + "\","
+
+                        + "\"host\":\""
+                        + escape(host)
+                        + "\","
+
+                        + "\"ip\":\""
+                        + escape(ip)
+                        + "\","
+
+                        + "\"protocol\":\""
+                        + escape(protocol)
+                        + "\","
+
+                        + "\"score\":"
+                        + score
+                        + ","
+
+                        + "\"status\":\""
+                        + status
+                        + "\","
+
+                        + "\"reason\":\""
+                        + escape(reason)
+                        + "\""
+
+                        + "}";
+
+        exchange.getResponseHeaders()
+                .set("Content-Type",
+                        "application/json");
+
+        byte[] bytes =
+                json.getBytes(
+                        StandardCharsets.UTF_8);
+
+        exchange.sendResponseHeaders(
+                200,
+                bytes.length);
+
+        OutputStream os =
+                exchange.getResponseBody();
+
+        os.write(bytes);
+
+        os.close();
+    }
+}
+private static String getTitle(
+        String websiteUrl) {
+
+    try {
+
+        URL url =
+                new URL(websiteUrl);
+
+        BufferedReader br =
+                new BufferedReader(
+                        new InputStreamReader(
+                                url.openStream()));
+
+        StringBuilder html =
+                new StringBuilder();
+
+        String line;
+
+        while((line =
+                br.readLine())
+                != null){
+
+            html.append(line);
+        }
+
+        Pattern pattern =
+                Pattern.compile(
+                        "<title>(.*?)</title>",
+                        Pattern.CASE_INSENSITIVE);
+
+        Matcher matcher =
+                pattern.matcher(
+                        html.toString());
+
+        if(matcher.find()){
+
+            return matcher.group(1);
+        }
+
+    }
+    catch(Exception e){
+
+        return "Unable to fetch";
+    }
+
+    return "No Title";
+}
+private static int checkHttp(
+        String protocol){
+
+    if(protocol.equalsIgnoreCase(
+            "http")){
+
+        return 20;
+    }
+
+    return 0;
+}
+private static int checkLength(
+        String url){
+
+    if(url.length() > 100){
+
+        return 20;
+    }
+
+    if(url.length() > 70){
+
+        return 10;
+    }
+
+    return 0;
+}
+private static int checkKeywords(
+        String url){
+
+    String[] words = {
+
+            "login",
+            "verify",
+            "update",
+            "secure",
+            "account",
+            "bank",
+            "paypal",
+            "signin",
+            "confirm"
+    };
+
+    int risk = 0;
+
+    String lower =
+            url.toLowerCase();
+
+    for(String word : words){
+
+        if(lower.contains(word)){
+
+            risk += 10;
+        }
+    }
+
+    return risk;
+}
+private static int checkIpInsideUrl(
+        String url){
+
+    if(url.matches(
+            ".*\\d+\\.\\d+\\.\\d+\\.\\d+.*")){
+
+        return 25;
+    }
+
+    return 0;
+}
+private static int checkSpecialChars(
+        String url){
+
+    int risk = 0;
+
+    if(url.contains("@")){
+
+        risk += 15;
+    }
+
+    if(url.contains("--")){
+
+        risk += 10;
+    }
+
+    return risk;
+}
+private static String escape(
+        String text){
+
+    return text
+            .replace("\\","\\\\")
+            .replace("\"","\\\"");
+        }
+}
